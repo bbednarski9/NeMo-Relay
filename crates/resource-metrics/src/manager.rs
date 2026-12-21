@@ -126,12 +126,12 @@ impl CollectionError {
         }
     }
 
-    fn polling_failure(&self) -> Option<PollingFailure> {
+    fn polling_failure(&self) -> Option<(PollingFailure, &'static str)> {
         match self {
-            Self::Owner(_) => Some(PollingFailure::Collection),
+            Self::Owner(_) => Some((PollingFailure::Collection, "owner")),
             Self::StalePoll | Self::PendingTarget => None,
-            Self::Inactive => Some(PollingFailure::Inactive),
-            Self::OrdinalExhausted => Some(PollingFailure::OrdinalExhausted),
+            Self::Inactive => Some((PollingFailure::Inactive, "inactive")),
+            Self::OrdinalExhausted => Some((PollingFailure::OrdinalExhausted, "ordinal_exhausted")),
         }
     }
 }
@@ -1027,7 +1027,7 @@ fn finish_poll(
             emit(&collection.snapshot);
         }
         Err(error) => {
-            if let Some(failure) = error.polling_failure() {
+            if let Some((failure, error_kind)) = error.polling_failure() {
                 if let Some(diagnostics) = diagnostics {
                     diagnostics.record(failure);
                 }
@@ -1035,7 +1035,7 @@ fn finish_poll(
                 log::warn!(
                     target: "nemo_relay.plugin",
                     event = "resource_metrics_collection_failed",
-                    error_kind = "inactive";
+                    error_kind = error_kind;
                     "Resource metrics poll was skipped: {error}"
                 );
             }
